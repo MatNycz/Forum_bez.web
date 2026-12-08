@@ -72,10 +72,7 @@ sec_log = logging.getLogger("security")
 
 
 def get_client_ip(request: Request) -> str:
-    """Pobiera prawdziwe IP klienta zza Cloudflare / Load Balancera."""
-    cf_ip = request.headers.get("cf-connecting-ip")
-    if cf_ip:
-        return cf_ip.strip()
+        """Pobiera IP klienta zza Application Gateway."""
     xff = request.headers.get("x-forwarded-for")
     if xff:
         return xff.split(",")[0].strip()
@@ -112,14 +109,16 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
-DEFAULT_ADMIN_PASSWORD = "Admin12345!"
 
 
 def seed_admin() -> None:
     """Przy pierwszym starcie tworzy konto admina, jeśli żadnego jeszcze nie ma."""
     username = os.getenv("ADMIN_USERNAME", "admin").strip()
     email = os.getenv("ADMIN_EMAIL", "admin@example.com").strip().lower()
-    password = os.getenv("ADMIN_PASSWORD") or DEFAULT_ADMIN_PASSWORD
+    password = os.getenv("ADMIN_PASSWORD")
+    if not password:
+        print("[seed] Brak ADMIN_PASSWORD - pomijam tworzenie admina.")
+        return
     if len(password) < 8 or len(password.encode("utf-8")) > 72:
         print("[seed] ADMIN_PASSWORD musi mieć 8-72 bajtów - pomijam tworzenie admina.")
         return
@@ -142,8 +141,6 @@ def seed_admin() -> None:
         )
         db.commit()
     print(f"[seed] Utworzono konto administratora '{username}'.")
-    if password == DEFAULT_ADMIN_PASSWORD:
-        print("[seed] UWAGA: użyte domyślne hasło - zmień je (Profil) lub ustaw ADMIN_PASSWORD.")
 
 
 @app.on_event("startup")
