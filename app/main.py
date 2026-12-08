@@ -72,7 +72,7 @@ sec_log = logging.getLogger("security")
 
 
 def get_client_ip(request: Request) -> str:
-        """Pobiera IP klienta zza Application Gateway."""
+    """Pobiera IP klienta zza Application Gateway."""
     xff = request.headers.get("x-forwarded-for")
     if xff:
         return xff.split(",")[0].strip()
