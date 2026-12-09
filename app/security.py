@@ -22,11 +22,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_token(user_id: int, role: str) -> str:
+def create_token(user_id: int, role: str, token_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "role": role,
+        "tv": token_version,
         "iat": now,
         "exp": now + timedelta(minutes=TOKEN_TTL_MINUTES),
     }
@@ -37,5 +38,13 @@ def decode_token(token: str) -> int | None:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         return int(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+        
+def decode_token_claims(token: str) -> tuple[int, int] | None:
+    """Zwraca (id użytkownika, wersja tokenu) albo None."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return int(payload["sub"]), int(payload.get("tv", 0))
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

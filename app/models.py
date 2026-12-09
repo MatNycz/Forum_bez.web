@@ -16,6 +16,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default="user", server_default="user")
     is_blocked: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
     posts: Mapped[list["Post"]] = relationship(back_populates="author")
     comments: Mapped[list["Comment"]] = relationship(back_populates="author")
@@ -97,4 +98,9 @@ def ensure_schema() -> None:
                     "ALTER TABLE users ADD COLUMN is_blocked "
                     f"BOOLEAN NOT NULL DEFAULT {default}"
                 )
+            )
+    if "token_version" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
             )

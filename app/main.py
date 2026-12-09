@@ -153,11 +153,12 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     token = request.cookies.get(security.COOKIE_NAME)
     if not token:
         return None
-    user_id = security.decode_token(token)
-    if user_id is None:
+    claims = security.decode_token_claims(token)
+    if claims is None:
         return None
+    user_id, version = claims
     found = db.get(User, user_id)
-    if found is None or found.is_blocked:
+    if found is None or found.is_blocked or found.token_version != version:
         return None
     return found
 
@@ -283,7 +284,7 @@ def login(
     response = RedirectResponse("/", status_code=303)
     response.set_cookie(
         security.COOKIE_NAME,
-        security.create_token(found.id, found.role),
+        security.create_token(found.id, found.role, found.token_version),
         max_age=security.TOKEN_TTL_MINUTES * 60,
         httponly=True,
         samesite="lax",
@@ -292,8 +293,14 @@ def login(
     return response
 
 @app.post("/logout")
-def logout(request: Request, user: User | None = Depends(get_current_user)):
+def logout(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
+):
     if user:
+        user.token_version += 1
+        db.commit()
         sec_log.info("LOGOUT | user=%s ip=%s", user.username, get_client_ip(request))
     response = RedirectResponse("/", status_code=303)
     response.delete_cookie(security.COOKIE_NAME)
